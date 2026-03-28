@@ -1,0 +1,817 @@
+<!DOCTYPE html>
+
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>TECTONIC WORLD ATLAS</title>
+<style>
+  :root {
+    --bg: #070d18;
+    --panel: rgba(6,12,24,0.92);
+    --border: #152535;
+    --accent-world: #5bb8e8;
+    --accent-plate: #f0c060;
+    --text-dim: #507080;
+    --text-muted: #1e3a50;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body {
+    background: radial-gradient(ellipse at 30% 20%, #0d1726 0%, #070d18 60%, #050b14 100%);
+    min-height: 100vh;
+    font-family: 'Courier New', monospace;
+    color: #c0d5e8;
+    user-select: none;
+  }
+  body { padding: 18px; }
+
+#app { max-width: 1160px; margin: 0 auto; }
+
+/* HEADER */
+.header { text-align: center; margin-bottom: 14px; }
+.header .sub { font-size: 9px; letter-spacing: 8px; color: #254a6a; margin-bottom: 4px; }
+.header h1 {
+font-size: clamp(18px, 4vw, 26px);
+font-family: Georgia, serif; font-weight: 900; letter-spacing: 3px;
+background: linear-gradient(90deg, #3a9adf, #8ad4f8, #3a9adf);
+-webkit-background-clip: text; -webkit-text-fill-color: transparent;
+}
+.header .tech { font-size: 9px; color: #1e4060; margin-top: 3px; }
+
+/* MODE SWITCHER */
+.mode-row { display: flex; gap: 8px; justify-content: center; margin-bottom: 12px; flex-wrap: wrap; }
+.mode-btn {
+padding: 10px 22px; border-radius: 8px; cursor: pointer;
+transition: all 0.2s; background: rgba(8,14,26,0.85);
+border: 1px solid #141e2e; display: flex; flex-direction: column; align-items: flex-start;
+}
+.mode-btn .top { display: flex; align-items: center; gap: 7px; }
+.mode-btn .top span.icon { font-size: 15px; }
+.mode-btn .top span.lbl { font-size: 12px; font-weight: 700; color: #305878; }
+.mode-btn .sub2 { font-size: 9px; color: #182838; margin-top: 2px; }
+.mode-btn.active-world { background: linear-gradient(135deg,#0a2848,#1a4878); border-color: #2a78c8; box-shadow: 0 0 18px rgba(25,100,200,0.28); }
+.mode-btn.active-world .top span.lbl { color: #70c8f8; }
+.mode-btn.active-world .sub2 { color: #2a5a8a; }
+.mode-btn.active-plate { background: linear-gradient(135deg,#3a2500,#6a4500); border-color: #b07808; box-shadow: 0 0 18px rgba(200,140,15,0.28); }
+.mode-btn.active-plate .top span.lbl { color: #f0c060; }
+.mode-btn.active-plate .sub2 { color: #7a5010; }
+
+/* TIME TABS */
+.time-row { display: flex; gap: 5px; margin-bottom: 10px; }
+.time-btn {
+flex: 1; padding: 8px 4px; border-radius: 6px; cursor: pointer;
+transition: all 0.2s; background: rgba(10,18,34,0.85);
+border: 1px solid #141e2e; color: #304a60; font-family: inherit;
+}
+.time-btn .t-label { font-weight: 700; font-size: 11px; }
+.time-btn .t-desc { font-size: 9px; opacity: 0.72; margin-top: 2px; }
+.time-btn.active-world { background: linear-gradient(135deg,#14386a,#1e58a0); border-color: #3278c8; color: #5bb8e8; }
+.time-btn.active-plate { background: linear-gradient(135deg,#3a2400,#6a4200); border-color: #a86e08; color: #f0c060; }
+
+/* MAIN LAYOUT */
+.main-row { display: flex; gap: 14px; align-items: flex-start; flex-wrap: wrap; }
+.canvas-col { flex: 1 1 580px; min-width: 0; }
+.side-col { width: 205px; display: flex; flex-direction: column; gap: 10px; min-width: 185px; }
+
+/* CANVAS WRAP */
+.canvas-wrap {
+border-radius: 10px; overflow: hidden; position: relative;
+border: 1px solid #152535;
+box-shadow: 0 0 55px rgba(18,75,155,0.17);
+}
+.canvas-wrap.plate-mode { border-color: #2a1a00; box-shadow: 0 0 55px rgba(150,95,0,0.14); }
+#map { display: block; width: 100%; height: auto; }
+
+.canvas-overlay {
+position: absolute; top: 8px; left: 8px;
+background: rgba(3,9,20,0.86); backdrop-filter: blur(4px);
+padding: 7px 11px; border-radius: 7px; border: 1px solid #152535;
+font-size: 10px; line-height: 1.8; pointer-events: none;
+}
+.canvas-overlay .ov-title { font-weight: 700; font-size: 11px; }
+.canvas-overlay .ov-desc { color: #2a5070; }
+.canvas-overlay .ov-info { font-size: 9px; color: #1e4060; }
+.seed-badge {
+position: absolute; bottom: 8px; right: 8px;
+background: rgba(3,9,20,0.76); padding: 3px 7px;
+border-radius: 4px; font-size: 9px; color: #254a60; pointer-events: none;
+}
+.busy-overlay {
+display: none; position: absolute; inset: 0; z-index: 10;
+background: rgba(3,8,18,0.84);
+align-items: center; justify-content: center;
+font-size: 12px; letter-spacing: 4px;
+}
+.busy-overlay.show { display: flex; }
+
+/* SAVE BUTTON */
+.save-btn {
+width: 100%; margin-top: 8px; padding: 13px 0;
+border-radius: 8px; cursor: pointer; transition: all 0.25s;
+font-size: 13px; font-family: inherit; letter-spacing: 1px;
+display: flex; align-items: center; justify-content: center; gap: 10px;
+border: 1px solid #2858a0;
+background: linear-gradient(135deg,#08203e,#184070);
+color: #5bb8e8;
+box-shadow: 0 0 14px rgba(25,88,180,0.22);
+}
+.save-btn.plate-mode { border-color: #c08018; background: linear-gradient(135deg,#3a2200,#7a4800); color: #f0c060; box-shadow: 0 0 14px rgba(190,130,10,0.22); }
+.save-btn.saving { border-color: #3aaa3a !important; background: linear-gradient(135deg,#1a4a1a,#2a7a2a) !important; color: #70ff70 !important; box-shadow: 0 0 20px rgba(50,200,50,0.35) !important; }
+.save-btn .save-icon { font-size: 18px; }
+
+/* PANELS */
+.panel {
+background: var(–panel); border: 1px solid var(–border);
+border-radius: 10px; padding: 14px;
+}
+.panel.plate-mode { border-color: #2a1a00; }
+.panel-title { font-size: 9px; letter-spacing: 3px; color: #254a60; margin-bottom: 9px; }
+.panel-title.plate { color: #6a4810; }
+
+/* LEGEND */
+.legend-row { display: flex; align-items: center; gap: 7px; margin-bottom: 4px; }
+.legend-swatch { width: 24px; height: 9px; border-radius: 2px; border: 1px solid rgba(255,255,255,0.07); flex-shrink: 0; }
+.legend-lbl { font-size: 9px; color: #507080; }
+.boundary-item { margin-bottom: 8px; }
+.boundary-top { display: flex; align-items: center; gap: 7px; }
+.boundary-name { font-size: 10px; color: #a0b8c8; font-weight: 700; }
+.boundary-sub { font-size: 8px; color: #507080; margin-left: 31px; }
+
+/* CONTROLS */
+.toggle-row { display: flex; align-items: center; gap: 8px; cursor: pointer; }
+.toggle-track {
+width: 34px; height: 18px; border-radius: 9px; position: relative;
+cursor: pointer; transition: all 0.2s; flex-shrink: 0;
+background: #1a2535; border: 1px solid #1e3048;
+}
+.toggle-track.on { background: #1e5a9c; border-color: #4a8ec8; box-shadow: 0 0 8px rgba(74,142,200,0.35); }
+.toggle-thumb {
+position: absolute; top: 2px; left: 2px;
+width: 12px; height: 12px; border-radius: 50%;
+background: #384858; transition: all 0.2s;
+}
+.toggle-track.on .toggle-thumb { left: 17px; background: #5bb8e8; }
+.toggle-lbl { font-size: 10px; color: #6a90b0; }
+
+.seed-row { display: flex; gap: 5px; margin-top: 9px; }
+.seed-input {
+flex: 1; background: rgba(8,14,26,0.95); border-radius: 4px;
+color: #88b0cc; padding: 4px 7px; font-size: 11px;
+font-family: inherit; min-width: 0; border: 1px solid #152535;
+}
+.seed-btn {
+padding: 4px 10px; border-radius: 4px; color: #5bb8e8;
+font-size: 15px; cursor: pointer; background: rgba(12,28,52,0.95);
+border: 1px solid #1a3a58;
+}
+.seed-btn.plate { background: rgba(36,22,0,0.95); border-color: #5a3a08; color: #f0c060; }
+
+/* ANIM BUTTON */
+.anim-btn {
+padding: 11px 8px; border-radius: 8px; cursor: pointer;
+font-size: 11px; letter-spacing: 1px; font-family: inherit;
+background: linear-gradient(135deg,#0e2450,#184880);
+border: 1px solid #285898; color: #a8d0f0;
+transition: all 0.2s;
+}
+.anim-btn.plate { background: linear-gradient(135deg,#281800,#503000); border-color: #785010; }
+.anim-btn.stop { background: linear-gradient(135deg,#4a0e0e,#7a1e1e); border-color: #8a2828; color: #ff9090; }
+
+/* STATUS BAR */
+.status-bar {
+margin-top: 11px; display: flex; justify-content: space-between;
+flex-wrap: wrap; gap: 5px; padding: 5px 12px;
+background: rgba(6,12,20,0.75); border-radius: 7px;
+border: 1px solid #0e1a28; font-size: 8px; color: #1e3a50;
+}
+
+/* physics info */
+.info-box { font-size: 9px; color: #254060; line-height: 1.9; }
+.info-box .info-title { color: #2878aa; margin-bottom: 5px; font-size: 10px; }
+
+.sep { border-top: 1px solid #152535; margin: 7px 0; padding-top: 7px; }
+.sep.plate { border-color: #2a1a00; }
+</style>
+
+</head>
+<body>
+<div id="app">
+
+  <!-- HEADER -->
+
+  <div class="header">
+    <div class="sub">GEODYNAMIC SIMULATION ENGINE v5.1</div>
+    <h1>TECTONIC WORLD ATLAS</h1>
+    <div class="tech">Euler Pole Rotation · Convergent / Divergent / Transform Boundaries · 70% Ocean</div>
+  </div>
+
+  <!-- MODE SWITCHER -->
+
+  <div class="mode-row">
+    <button class="mode-btn active-world" id="btn-world" onclick="setMode('world')">
+      <div class="top"><span class="icon">🌍</span><span class="lbl">衛星写真モード</span></div>
+      <div class="sub2">地形・気候帯カラー</div>
+    </button>
+    <button class="mode-btn" id="btn-plate" onclick="setMode('plate')">
+      <div class="top"><span class="icon">🔴</span><span class="lbl">プレートモード</span></div>
+      <div class="sub2">境界タイプ色分け・矢印</div>
+    </button>
+  </div>
+
+  <!-- TIME TABS -->
+
+  <div class="time-row" id="time-row"></div>
+
+  <!-- MAIN -->
+
+  <div class="main-row">
+    <div class="canvas-col">
+      <div class="canvas-wrap" id="canvas-wrap">
+        <div class="busy-overlay" id="busy-overlay">⟳ RENDERING…</div>
+        <canvas id="map" width="900" height="500"></canvas>
+        <div class="canvas-overlay" id="canvas-overlay">
+          <div class="ov-title" id="ov-title"></div>
+          <div class="ov-desc" id="ov-desc"></div>
+          <div id="ov-info" class="ov-info"></div>
+        </div>
+        <div class="seed-badge" id="seed-badge">SEED: 42</div>
+      </div>
+      <button class="save-btn" id="save-btn" onclick="handleSave()">
+        <span class="save-icon">💾</span>
+        <span id="save-label">衛星写真 PNG 保存 — 現在</span>
+      </button>
+    </div>
+
+```
+<div class="side-col">
+  <!-- LEGEND -->
+  <div class="panel" id="legend-panel"></div>
+
+  <!-- CONTROLS -->
+  <div class="panel" id="controls-panel">
+    <div class="panel-title" id="ctrl-title">CONTROLS</div>
+    <div id="ctrl-body"></div>
+    <div class="sep" id="seed-sep"></div>
+    <div class="panel-title" style="font-size:9px;color:#2a5a8a;margin-bottom:5px">WORLD SEED</div>
+    <div class="seed-row">
+      <input class="seed-input" id="seed-input" type="number" value="42" oninput="onSeedInput(this.value)">
+      <button class="seed-btn" id="seed-rng-btn" onclick="randomSeed()">↺</button>
+    </div>
+  </div>
+
+  <!-- ANIMATE -->
+  <button class="anim-btn" id="anim-btn" onclick="toggleAnim()">▶ 時代変遷アニメ</button>
+
+  <!-- INFO -->
+  <div class="panel info-box">
+    <div class="info-title">v5.1 PHYSICS</div>
+    ✅ オイラー極回転<br>
+    ✅ 相対速度→境界タイプ判定<br>
+    ✅ 収束/発散/横ずれ色分け<br>
+    ✅ ポアソン分散プレート配置<br>
+    ✅ 段階的極地雪ブレンド
+  </div>
+</div>
+```
+
+  </div>
+
+  <div class="status-bar">
+    <span id="st-mode">MODE: SATELLITE</span>
+    <span>900×500px · 12 PLATES · EULER POLES</span>
+    <span id="st-time">OCEAN 70% · 0Mya · SEED 42</span>
+    <span>CONVERGENT / DIVERGENT / TRANSFORM</span>
+  </div>
+</div>
+
+<script>
+// ============================================================
+// STATE
+// ============================================================
+const MAP_W = 900, MAP_H = 500, OCEAN_RATIO = 0.70;
+let state = {
+  mode: 'world',    // 'world' | 'plate'
+  sliceIdx: 3,
+  seed: 42,
+  showArrows: true,
+  showBounds: true,
+  animating: false,
+  saving: false,
+};
+let animTimer = null;
+let cachedPlates = null;
+
+const SLICES = [
+  { label: '3億年前',    tRaw: 1.00, mya: 300, desc: 'パンゲア形成期' },
+  { label: '1.8億年前',  tRaw: 0.65, mya: 180, desc: 'パンゲア分裂開始' },
+  { label: '9000万年前', tRaw: 0.32, mya:  90, desc: 'ゴンドワナ分離期' },
+  { label: '現在',       tRaw: 0.00, mya:   0, desc: '現代の大陸配置' },
+];
+
+// ============================================================
+// NOISE
+// ============================================================
+let _P, _G;
+function initNoise(seed) {
+  const r = (() => {
+    let s = (seed ^ 0xdeadbeef) >>> 0;
+    return () => { s ^= s<<13; s ^= s>>>17; s ^= s<<5; return (s>>>0)/4294967296; };
+  })();
+  const b = Array.from({length:256},(_,i)=>i);
+  for (let i=255;i>0;i--) { const j=(r()*(i+1))|0; [b[i],b[j]]=[b[j],b[i]]; }
+  _P=new Uint8Array(512); _G=new Float32Array(512);
+  for (let i=0;i<512;i++) _P[i]=b[i&255];
+  for (let i=0;i<256;i++) { const a=r()*Math.PI*2; _G[i*2]=Math.cos(a); _G[i*2+1]=Math.sin(a); }
+}
+initNoise(0);
+const fade=t=>t*t*t*(t*(t*6-15)+10);
+const lerp=(a,b,t)=>a+(b-a)*t;
+function pnoise(x,y) {
+  const X=Math.floor(x)&255, Y=Math.floor(y)&255;
+  const xf=x-Math.floor(x), yf=y-Math.floor(y);
+  const u=fade(xf), v=fade(yf);
+  const g=(h,dx,dy)=>{const i=(_P[h]&255)*2;return _G[i]*dx+_G[i+1]*dy;};
+  const aa=_P[_P[X]+Y],ab=_P[_P[X]+Y+1],ba=_P[_P[X+1]+Y],bb=_P[_P[X+1]+Y+1];
+  return lerp(lerp(g(aa,xf,yf),g(ba,xf-1,yf),u),lerp(g(ab,xf,yf-1),g(bb,xf-1,yf-1),u),v);
+}
+function fbm(x,y,oct=6,lac=2.1,gain=0.5) {
+  let v=0,a=0.5,f=1,m=0;
+  for(let i=0;i<oct;i++){v+=pnoise(x*f,y*f)*a;m+=a;a*=gain;f*=lac;}
+  return v/m;
+}
+function warp2(x,y,s1=1.4,s2=0.6,oct=7) {
+  const wx=fbm(x,y,4)*s1, wy=fbm(x+5.2,y+1.3,4)*s1;
+  const wx2=fbm(x+wx+1.7,y+wy+9.2,4)*s2, wy2=fbm(x+wx+8.3,y+wy+2.8,4)*s2;
+  return fbm(x+wx2,y+wy2,oct);
+}
+
+// ============================================================
+// PLATES
+// ============================================================
+function seededRng(seed) {
+  let s=seed|0;
+  return ()=>{s=(s*1664525+1013904223)&0xffffffff;return(s>>>0)/4294967296;};
+}
+function generatePlates(worldSeed, count=12) {
+  const rng=seededRng(worldSeed*7+13);
+  const centers=[];
+  let attempts=0;
+  while(centers.length<count&&attempts<2000) {
+    attempts++;
+    const cx=0.05+rng()*0.90, cy=0.08+rng()*0.84;
+    const minD=0.18;
+    let ok=true;
+    for(const c of centers) {
+      const dx=Math.min(Math.abs(cx-c[0]),1-Math.abs(cx-c[0]));
+      if(Math.sqrt(dx*dx+(cy-c[1])**2)<minD){ok=false;break;}
+    }
+    if(ok) centers.push([cx,cy]);
+  }
+  while(centers.length<count) centers.push([0.1+rng()*0.8,0.1+rng()*0.8]);
+  return centers.map(([cx,cy],i)=>{
+    const epAngle=rng()*Math.PI*2, epDist=0.25+rng()*0.45;
+    const epx=cx+Math.cos(epAngle)*epDist, epy=cy+Math.sin(epAngle)*epDist*0.6;
+    const omega=(rng()-0.5)*0.08;
+    const angSpeed=(0.02+rng()*0.06)*Math.sign(omega||1);
+    const isOceanic=rng()>0.45;
+    return {id:i,cx,cy,epx,epy,angSpeed,isOceanic,size:0.6+rng()*0.8,density:isOceanic?0.3+rng()*0.2:0.6+rng()*0.3};
+  });
+}
+function getPlateCenter(p,tRaw) {
+  const angle=p.angSpeed*tRaw*8;
+  const dx=p.cx-p.epx, dy=p.cy-p.epy;
+  const cos=Math.cos(angle), sin=Math.sin(angle);
+  return [((p.epx+dx*cos-dy*sin)%1+1)%1, Math.max(0.04,Math.min(0.96,p.epy+dx*sin+dy*cos))];
+}
+function buildPlateMap(W,H,plates,tRaw) {
+  const map=new Uint8Array(W*H);
+  const centers=plates.map(p=>getPlateCenter(p,tRaw));
+  for(let y=0;y<H;y++) for(let x=0;x<W;x++) {
+    const nx=x/W, ny=y/H;
+    const bwx=pnoise(nx*5+30,ny*5+80)*0.12, bwy=pnoise(nx*5+90,ny*5+10)*0.10;
+    const wx=nx+bwx, wy=ny+bwy;
+    let minD=Infinity,best=0;
+    for(let i=0;i<plates.length;i++) {
+      const [pcx,pcy]=centers[i];
+      const ddx=Math.min(Math.abs(wx-pcx),1-Math.abs(wx-pcx));
+      const d=Math.sqrt(ddx*ddx+(wy-pcy)**2)/(plates[i].size*0.5+0.5);
+      if(d<minD){minD=d;best=i;}
+    }
+    map[y*W+x]=best;
+  }
+  return map;
+}
+function buildBoundaryMap(W,H,plateMap,plates,tRaw) {
+  const dt=0.002;
+  const velocities=plates.map(p=>{
+    const [cx0,cy0]=getPlateCenter(p,tRaw), [cx1,cy1]=getPlateCenter(p,tRaw+dt);
+    return [(cx1-cx0)/dt*0.02,(cy1-cy0)/dt*0.02];
+  });
+  const bStrength=new Float32Array(W*H), bType=new Uint8Array(W*H);
+  const r=5;
+  for(let y=0;y<H;y++) for(let x=0;x<W;x++) {
+    const idx=y*W+x, cid=plateMap[idx];
+    let maxDiff=0,neighborId=-1;
+    for(let dy=-r;dy<=r;dy++) for(let dx=-r;dx<=r;dx++) {
+      const nx2=(x+dx+W)%W, ny2=Math.max(0,Math.min(H-1,y+dy));
+      const nid=plateMap[ny2*W+nx2];
+      if(nid!==cid){const w=Math.max(0,1-Math.sqrt(dx*dx+dy*dy)/r);if(w>maxDiff)maxDiff=w;if(w>0.3&&neighborId<0)neighborId=nid;}
+    }
+    bStrength[idx]=Math.min(1,maxDiff*1.8);
+    if(bStrength[idx]>0.15&&neighborId>=0) {
+      const [vx1,vy1]=velocities[cid], [vx2,vy2]=velocities[neighborId];
+      const rvx=vx1-vx2, rvy=vy1-vy2;
+      const [cx1,cy1]=getPlateCenter(plates[cid],tRaw), [cx2,cy2]=getPlateCenter(plates[neighborId],tRaw);
+      const nx3=cx2-cx1, ny3=cy2-cy1, nlen=Math.sqrt(nx3*nx3+ny3*ny3)+1e-9;
+      const normalX=nx3/nlen, normalY=ny3/nlen;
+      const nc=rvx*normalX+rvy*normalY, tc=Math.abs(rvx*(-normalY)+rvy*normalX);
+      bType[idx]=Math.abs(nc)<tc*0.6?3:nc>0?2:1;
+    }
+  }
+  return {bStrength,bType};
+}
+
+// ============================================================
+// HEIGHTMAP
+// ============================================================
+function generateHeightmap(W,H,sliceIdx,worldSeed) {
+  const sl=SLICES[sliceIdx];
+  initNoise(worldSeed);
+  const raw=new Float32Array(W*H);
+  const {tRaw,pangeaPull=0}=sl;
+  const pp = [0.62,0.35,0.12,0.00][sliceIdx];
+  for(let y=0;y<H;y++) for(let x=0;x<W;x++) {
+    const idx=y*W+x;
+    let nx=x/W, ny=y/H;
+    if(pp>0){
+      const cx=0.5,cy=0.5,dx=nx-cx,dy2=(ny-cy)*1.25,d=Math.sqrt(dx*dx+dy2*dy2);
+      const pull=pp*Math.max(0,1-d*1.7);
+      nx-=dx*pull*0.45; ny-=(ny-cy)*pull*0.35;
+    }
+    const wm=1.0+tRaw*0.35;
+    const h1=warp2(nx*2.5+worldSeed*0.00031,ny*2.0+worldSeed*0.00031,wm,wm*0.45,7);
+    const h2=fbm(nx*1.5+tRaw*1.8+worldSeed*0.00031,ny*1.2+tRaw*1.4+worldSeed*0.00031,4,2.0,0.50)*(0.08+tRaw*0.14);
+    const h3=fbm(nx*5+200+worldSeed*0.0007,ny*5+300,4)*0.10;
+    const h4=pnoise(nx*13,ny*13)*0.035;
+    raw[idx]=h1+h2+h3+h4;
+  }
+  const sorted=Float32Array.from(raw).sort();
+  const seaLevel=sorted[Math.floor(W*H*OCEAN_RATIO)];
+  const maxH=sorted[W*H-1]-seaLevel, minH=seaLevel-sorted[0];
+  const norm=new Float32Array(W*H);
+  for(let i=0;i<W*H;i++){const v=raw[i]-seaLevel;norm[i]=v>0?v/maxH:v/minH;}
+  return norm;
+}
+
+// ============================================================
+// COLOR
+// ============================================================
+function toRGB_world(h,nx,ny) {
+  if(h<0) {
+    if(h<-0.85)return[7,16,50];
+    if(h<-0.60)return[11,28,80];
+    if(h<-0.35)return[17,50,115];
+    if(h<-0.10)return[27,76,148];
+    return[44,106,168];
+  }
+  const lat=Math.abs(ny-0.5)*2;
+  // 段階的な雪ブレンド
+  const snowLine=0.55-Math.max(0,lat-0.72)*2.2;
+  const snowNoise=pnoise(nx*6+400,ny*6+400)*0.12;
+  const snowBlend=Math.max(0,Math.min(1,(h-(snowLine+snowNoise))/0.18));
+  const snowCol=[238,244,252];
+  let base;
+  if(h>0.80)      base=[185,180,172];
+  else if(h>0.62) base=[168,160,148];
+  else if(h>0.46) base=lat>0.55?[148,140,128]:[158,142,116];
+  else if(h>0.30) { const d=pnoise(nx*5+999,ny*5+999); base=d>0.1?[142,120,82]:d>-0.15?[112,144,80]:[100,134,70]; }
+  else if(h>0.14) { const m=pnoise(nx*3+777,ny*3+777); base=m>0.18?[80,134,60]:m>-0.08?[110,152,74]:[178,162,112]; }
+  else if(h>0.03) base=pnoise(nx*4+555,ny*4+555)>0.1?[88,144,68]:[132,164,92];
+  else            base=[158,170,122];
+  if(snowBlend>0) return base.map((c,i)=>Math.round(c+(snowCol[i]-c)*snowBlend));
+  return base;
+}
+function shadeTopo(col,h){const s=Math.min(1,Math.max(0.70,0.83+h*0.22));return col.map(c=>Math.min(255,Math.round(c*s)));}
+
+const PLATE_COLORS=[[220,70,55],[55,135,215],[75,195,115],[225,175,35],[175,75,215],[45,195,195],[225,115,45],[95,175,75],[195,55,135],[55,115,195],[195,195,55],[135,75,55],[75,155,175],[195,135,175]];
+function toRGB_plate(id,h,bs,bt) {
+  const base=PLATE_COLORS[id%PLATE_COLORS.length];
+  const f=h<0?0.30:0.70;
+  let col=base.map(c=>Math.min(255,Math.round(c*f+(h<0?8:25))));
+  if(bs>0.20){
+    const s=Math.min(1,(bs-0.20)/0.80);
+    if(bt===1){col[0]=Math.min(255,col[0]+s*140);col[1]=Math.max(0,col[1]-s*40);col[2]=Math.max(0,col[2]-s*60);}
+    else if(bt===2){col[0]=Math.max(0,col[0]-s*20);col[1]=Math.min(255,col[1]+s*60);col[2]=Math.min(255,col[2]+s*140);}
+    else if(bt===3){col[0]=Math.min(255,col[0]+s*60);col[1]=Math.min(255,col[1]+s*120);col[2]=Math.max(0,col[2]-s*40);}
+    else col=col.map(c=>Math.min(255,Math.round(c+s*(255-c)*0.7)));
+  }
+  return col;
+}
+
+// ============================================================
+// RENDER
+// ============================================================
+function renderToCanvas(canvas, opts) {
+  const {W,H,sliceIdx,seed,mode,plates,showArrows,showBounds} = opts;
+  const sl=SLICES[sliceIdx];
+  const ctx=canvas.getContext('2d');
+  const heightData=generateHeightmap(W,H,sliceIdx,seed);
+  const img=ctx.createImageData(W,H);
+
+  if(mode==='world') {
+    for(let y=0;y<H;y++) for(let x=0;x<W;x++) {
+      const idx=y*W+x, h=heightData[idx];
+      const col=shadeTopo(toRGB_world(h,x/W,y/H),h);
+      const i4=idx*4; img.data[i4]=col[0];img.data[i4+1]=col[1];img.data[i4+2]=col[2];img.data[i4+3]=255;
+    }
+    ctx.putImageData(img,0,0);
+    return {oceanic:0,continental:0};
+  }
+
+  // plate mode
+  const pm=buildPlateMap(W,H,plates,sl.tRaw);
+  const {bStrength,bType}=buildBoundaryMap(W,H,pm,plates,sl.tRaw);
+  for(let y=0;y<H;y++) for(let x=0;x<W;x++) {
+    const idx=y*W+x;
+    const col=toRGB_plate(pm[idx],heightData[idx],showBounds?bStrength[idx]:0,showBounds?bType[idx]:0);
+    const i4=idx*4; img.data[i4]=col[0];img.data[i4+1]=col[1];img.data[i4+2]=col[2];img.data[i4+3]=255;
+  }
+  ctx.putImageData(img,0,0);
+
+  // grid
+  ctx.save();ctx.globalAlpha=0.08;ctx.strokeStyle='#fff';ctx.lineWidth=0.5;
+  for(let i=1;i<6;i++){ctx.beginPath();ctx.moveTo(0,i/6*H);ctx.lineTo(W,i/6*H);ctx.stroke();}
+  for(let i=1;i<10;i++){ctx.beginPath();ctx.moveTo(i/10*W,0);ctx.lineTo(i/10*W,H);ctx.stroke();}
+  ctx.restore();
+  // equator
+  ctx.save();ctx.globalAlpha=0.25;ctx.strokeStyle='#ff7733';ctx.lineWidth=1.2;
+  ctx.setLineDash([7,5]);ctx.beginPath();ctx.moveTo(0,H*0.5);ctx.lineTo(W,H*0.5);ctx.stroke();ctx.restore();
+
+  // boundary legend
+  if(showBounds){
+    ctx.save();
+    const items=[{c:'#ff5020',l:'収束境界'},{c:'#20a0ff',l:'発散境界'},{c:'#80e040',l:'横ずれ断層'}];
+    const bx=W-130,by=H-12-items.length*16;
+    ctx.fillStyle='rgba(4,10,22,0.78)';ctx.fillRect(bx-6,by-6,128,items.length*16+12);
+    items.forEach((item,i)=>{
+      ctx.fillStyle=item.c;ctx.fillRect(bx,by+i*16,14,10);
+      ctx.fillStyle='#a0c0d8';ctx.font="9px 'Courier New'";ctx.textBaseline='middle';
+      ctx.fillText(item.l,bx+18,by+i*16+5);
+    });
+    ctx.restore();
+  }
+
+  // labels
+  ctx.save();
+  for(const p of plates){
+    const [pcx,pcy]=getPlateCenter(p,sl.tRaw);
+    const ax=pcx*W,ay=pcy*H;
+    const bc=PLATE_COLORS[p.id%PLATE_COLORS.length];
+    ctx.font="bold 10px 'Courier New'";
+    const label=`P${p.id+1}${p.isOceanic?'🌊':'🏔'}`;
+    const tw=ctx.measureText(label).width;
+    ctx.fillStyle='rgba(4,10,22,0.76)';ctx.fillRect(ax-tw/2-4,ay-9,tw+8,16);
+    ctx.fillStyle=`rgb(${bc[0]},${bc[1]},${bc[2]})`;
+    ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText(label,ax,ay);
+    // euler pole
+    const ex=((p.epx)%1+1)%1*W, ey=Math.max(0.04,Math.min(0.96,p.epy))*H;
+    ctx.fillStyle=`rgba(${bc[0]},${bc[1]},${bc[2]},0.7)`;ctx.font='10px serif';ctx.fillText('✦',ex,ey);
+  }
+  ctx.restore();
+
+  // arrows
+  if(showArrows){
+    const dt=0.002;
+    ctx.save();
+    for(const p of plates){
+      const [cx0,cy0]=getPlateCenter(p,sl.tRaw),[cx1,cy1]=getPlateCenter(p,sl.tRaw+dt);
+      const dvx=(cx1-cx0)/dt,dvy=(cy1-cy0)/dt;
+      const spd=Math.sqrt(dvx*dvx+dvy*dvy);if(spd<1e-5)continue;
+      const ax=cx0*W,ay=cy0*H,scale=Math.min(W*0.10,spd*W*1.5),ang=Math.atan2(dvy,dvx);
+      const ex2=ax+Math.cos(ang)*scale,ey2=ay+Math.sin(ang)*scale;
+      const col='rgba(255,255,255,0.85)';
+      ctx.strokeStyle=col;ctx.lineWidth=2.5;ctx.shadowColor=col;ctx.shadowBlur=5;
+      ctx.beginPath();ctx.moveTo(ax,ay);ctx.lineTo(ex2,ey2);ctx.stroke();
+      ctx.fillStyle=col;ctx.beginPath();ctx.moveTo(ex2,ey2);
+      ctx.lineTo(ex2-Math.cos(ang-0.42)*10,ey2-Math.sin(ang-0.42)*10);
+      ctx.lineTo(ex2-Math.cos(ang+0.42)*10,ey2-Math.sin(ang+0.42)*10);
+      ctx.closePath();ctx.fill();
+      ctx.shadowBlur=8;ctx.beginPath();ctx.arc(ax,ay,4,0,Math.PI*2);ctx.fillStyle=col;ctx.fill();ctx.shadowBlur=0;
+    }
+    ctx.restore();
+  }
+
+  const oceanic=plates.filter(p=>p.isOceanic).length;
+  return {oceanic,continental:plates.length-oceanic};
+}
+
+// ============================================================
+// SAVE
+// ============================================================
+function saveAsPng(canvas, filename) {
+  canvas.toBlob(blob=>{
+    if(!blob)return;
+    const url=URL.createObjectURL(blob);
+    const a=document.createElement('a');
+    a.href=url; a.download=filename;
+    document.body.appendChild(a); a.click();
+    setTimeout(()=>{URL.revokeObjectURL(url);document.body.removeChild(a);},1000);
+  },'image/png');
+}
+
+function handleSave() {
+  if(state.saving)return;
+  state.saving=true;
+  updateSaveBtn();
+  const sl=SLICES[state.sliceIdx];
+  setTimeout(()=>{
+    const plates=cachedPlates||generatePlates(state.seed,12);
+    const oc=document.createElement('canvas');
+    oc.width=MAP_W;oc.height=MAP_H;
+    renderToCanvas(oc,{W:MAP_W,H:MAP_H,sliceIdx:state.sliceIdx,seed:state.seed,mode:state.mode,plates,showArrows:state.showArrows,showBounds:state.showBounds});
+    // label
+    const ctx=oc.getContext('2d');
+    const modeStr=state.mode==='world'?'WORLD MAP':'PLATE MODE';
+    const label=`${modeStr}  ·  ${sl.label}  ·  SEED ${state.seed}`;
+    ctx.font="bold 13px 'Courier New'";
+    const tw=ctx.measureText(label).width;
+    ctx.fillStyle='rgba(4,10,22,0.82)';ctx.fillRect(8,MAP_H-30,tw+18,24);
+    ctx.fillStyle=state.mode==='world'?'#5bb8e8':'#f0c060';ctx.textBaseline='middle';
+    ctx.fillText(label,17,MAP_H-18);
+    saveAsPng(oc,`tectonic_${state.mode}_${sl.label}_seed${state.seed}.png`);
+    setTimeout(()=>{state.saving=false;updateSaveBtn();},800);
+  },30);
+}
+
+// ============================================================
+// MAIN RENDER
+// ============================================================
+function doRender() {
+  const canvas=document.getElementById('map');
+  const busy=document.getElementById('busy-overlay');
+  busy.classList.add('show');
+  setTimeout(()=>{
+    cachedPlates=generatePlates(state.seed,12);
+    const info=renderToCanvas(canvas,{W:MAP_W,H:MAP_H,sliceIdx:state.sliceIdx,seed:state.seed,mode:state.mode,plates:cachedPlates,showArrows:state.showArrows,showBounds:state.showBounds});
+    busy.classList.remove('show');
+    updateOverlay(info);
+  },20);
+}
+
+// ============================================================
+// UI UPDATE
+// ============================================================
+function updateAll() {
+  const isPlate=state.mode==='plate';
+  const sl=SLICES[state.sliceIdx];
+
+  // canvas wrap border
+  const cw=document.getElementById('canvas-wrap');
+  cw.className='canvas-wrap'+(isPlate?' plate-mode':'');
+
+  // busy overlay color
+  document.getElementById('busy-overlay').style.color=isPlate?'#f0c060':'#5bb8e8';
+
+  // mode buttons
+  document.getElementById('btn-world').className='mode-btn'+(state.mode==='world'?' active-world':'');
+  document.getElementById('btn-plate').className='mode-btn'+(state.mode==='plate'?' active-plate':'');
+
+  // time tabs
+  const tr=document.getElementById('time-row');
+  tr.innerHTML='';
+  SLICES.forEach((s,i)=>{
+    const btn=document.createElement('button');
+    const active=i===state.sliceIdx;
+    btn.className='time-btn'+(active?(isPlate?' active-plate':' active-world'):'');
+    btn.innerHTML=`<div class="t-label">${s.label}</div><div class="t-desc">${s.desc}</div>`;
+    btn.onclick=()=>{state.sliceIdx=i;updateAll();doRender();};
+    tr.appendChild(btn);
+  });
+
+  // legend
+  const lp=document.getElementById('legend-panel');
+  lp.className='panel'+(isPlate?' plate-mode':'');
+  if(!isPlate){
+    lp.innerHTML=`<div class="panel-title">ELEVATION</div>`+
+      [{c:'#e8eef8',l:'氷冠・万年雪'},{c:'#c6beb3',l:'岩峰帯'},{c:'#9e7b53',l:'山岳地帯'},{c:'#748e4e',l:'高地丘陵'},{c:'#538640',l:'森林'},{c:'#719c4c',l:'草原'},{c:'#b7a66e',l:'乾燥地'},{c:'#88aa5e',l:'海岸低地'},{c:'#2b76b6',l:'浅海・陸棚'},{c:'#10304e',l:'深海'}]
+      .map(x=>`<div class="legend-row"><div class="legend-swatch" style="background:${x.c}"></div><span class="legend-lbl">${x.l}</span></div>`).join('');
+  } else {
+    lp.innerHTML=`<div class="panel-title plate">BOUNDARY TYPES</div>`+
+      [{c:'#ff5020',l:'収束境界',d:'山脈・海溝'},{c:'#20a0ff',l:'発散境界',d:'海嶺・リフト'},{c:'#80e040',l:'横ずれ断層',d:'トランスフォーム'}]
+      .map(x=>`<div class="boundary-item"><div class="boundary-top"><div class="legend-swatch" style="background:${x.c}"></div><span class="boundary-name">${x.l}</span></div><div class="boundary-sub">${x.d}</div></div>`).join('')+
+      `<div class="sep plate" style="font-size:9px;color:#5a4010;line-height:1.9">✦ = オイラー極<br>→ = 回転方向<br>明色 = 大陸プレート<br>暗色 = 海洋プレート</div>`;
+  }
+
+  // controls
+  const cp=document.getElementById('controls-panel');
+  cp.className='panel'+(isPlate?' plate-mode':'');
+  document.getElementById('ctrl-title').style.color=isPlate?'#6a4810':'#254a60';
+  const cb=document.getElementById('ctrl-body');
+  if(isPlate){
+    cb.innerHTML=makeTog('tog-arrows','速度ベクトル矢印',state.showArrows,isPlate)+makeTog('tog-bounds','境界タイプ色分け',state.showBounds,isPlate);
+  } else {
+    cb.innerHTML=`<div style="font-size:9px;color:#1e3a50;line-height:1.8">衛星写真モード<br><span style="color:#142838">オーバーレイなし</span></div>`;
+  }
+  document.getElementById('seed-sep').className='sep'+(isPlate?' plate':'');
+  document.getElementById('seed-input').value=state.seed;
+  document.getElementById('seed-rng-btn').className='seed-btn'+(isPlate?' plate':'');
+  document.getElementById('seed-input').style.borderColor=isPlate?'#2a1a00':'#152535';
+
+  // anim btn
+  const ab=document.getElementById('anim-btn');
+  ab.className='anim-btn'+(state.animating?' stop':isPlate?' plate':'');
+  ab.textContent=state.animating?'⏹ 停止':'▶ 時代変遷アニメ';
+
+  // status
+  document.getElementById('st-mode').textContent='MODE: '+(isPlate?'PLATE':'SATELLITE');
+  document.getElementById('st-time').textContent=`OCEAN 70% · ${sl.mya}Mya · SEED ${state.seed}`;
+  document.getElementById('seed-badge').textContent=`SEED: ${state.seed}`;
+
+  updateSaveBtn();
+}
+
+function makeTog(id,label,val,isPlate){
+  const check=val?'on':'';
+  return `<div class="toggle-row" onclick="toggleCtrl('${id}')">
+    <div class="toggle-track ${check}" id="${id}-track"><div class="toggle-thumb"></div></div>
+    <span class="toggle-lbl">${label}</span>
+  </div>`;
+}
+
+function toggleCtrl(id){
+  if(id==='tog-arrows') state.showArrows=!state.showArrows;
+  if(id==='tog-bounds') state.showBounds=!state.showBounds;
+  updateAll(); doRender();
+}
+
+function updateOverlay(info){
+  const isPlate=state.mode==='plate';
+  const sl=SLICES[state.sliceIdx];
+  document.getElementById('ov-title').style.color=isPlate?'#f0c060':'#5bb8e8';
+  document.getElementById('ov-title').textContent=(isPlate?'🔴 PLATE':'🌍 SATELLITE')+'  —  '+sl.label;
+  document.getElementById('ov-desc').textContent=sl.desc;
+  const oi=document.getElementById('ov-info');
+  if(isPlate&&info){
+    oi.style.display='block';
+    oi.innerHTML=`🏔 大陸 <span style="color:#f0c060">${info.continental}</span>  🌊 海洋 <span style="color:#50c0f0">${info.oceanic}</span>`;
+  } else {
+    oi.style.display='block';
+    oi.style.color='#1e4060';
+    oi.textContent='クリーン地形 · プレート情報なし';
+  }
+  document.getElementById('canvas-overlay').style.borderColor=isPlate?'#2a1a00':'#152535';
+}
+
+function updateSaveBtn(){
+  const isPlate=state.mode==='plate';
+  const sl=SLICES[state.sliceIdx];
+  const btn=document.getElementById('save-btn');
+  const lbl=document.getElementById('save-label');
+  if(state.saving){
+    btn.className='save-btn saving';
+    btn.querySelector('.save-icon').textContent='✅';
+    lbl.textContent='ダウンロード中…';
+  } else {
+    btn.className='save-btn'+(isPlate?' plate-mode':'');
+    btn.querySelector('.save-icon').textContent='💾';
+    lbl.textContent=(isPlate?'プレートマップ PNG 保存':'衛星写真 PNG 保存')+' — '+sl.label;
+  }
+}
+
+// ============================================================
+// EVENT HANDLERS
+// ============================================================
+function setMode(m){
+  state.mode=m;
+  updateAll(); doRender();
+}
+function onSeedInput(v){
+  const n=parseInt(v);
+  if(!isNaN(n)){state.seed=n;document.getElementById('seed-badge').textContent=`SEED: ${n}`;document.getElementById('st-time').textContent=`OCEAN 70% · ${SLICES[state.sliceIdx].mya}Mya · SEED ${n}`;}
+}
+function randomSeed(){
+  state.seed=Math.floor(Math.random()*99999);
+  document.getElementById('seed-input').value=state.seed;
+  updateAll(); doRender();
+}
+function toggleAnim(){
+  if(state.animating){clearInterval(animTimer);state.animating=false;updateAll();return;}
+  state.animating=true;
+  state.sliceIdx=0;
+  updateAll(); doRender();
+  animTimer=setInterval(()=>{
+    state.sliceIdx=(state.sliceIdx+1)%SLICES.length;
+    updateAll(); doRender();
+    if(state.sliceIdx===SLICES.length-1){clearInterval(animTimer);state.animating=false;updateAll();}
+  },2500);
+}
+
+// ============================================================
+// INIT
+// ============================================================
+updateAll();
+doRender();
+</script>
+
+</body>
+</html>
